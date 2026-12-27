@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cổng quản lý chấm công</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<!-- ============================================================ Đăng nhập / tạo admin -->
+<section id="authView" class="auth hidden">
+  <div class="auth-card card">
+    <div class="brand center">
+      <div class="logo"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="10" r="3"/><path d="M7 17c1.2-2 2.9-3 5-3s3.8 1 5 3"/></svg></div>
+      <div><b>Cổng quản lý chấm công</b><small>Raspberry Pi 4 · Nhận diện khuôn mặt</small></div>
+    </div>
+
+    <form id="loginForm" class="stack">
+      <h2>Đăng nhập</h2>
+      <label>Tên đăng nhập<input id="lUser" autocomplete="username" required></label>
+      <label>Mật khẩu<input id="lPass" type="password" autocomplete="current-password" required></label>
+      <p id="lErr" class="err"></p>
+      <button class="btn primary block" type="submit">Đăng nhập</button>
+      <p class="muted small">Nhân viên dùng tài khoản do admin cấp. Lần đăng nhập đầu sẽ được yêu cầu đổi mật khẩu.</p>
+    </form>
+
+    <form id="setupForm" class="stack hidden">
+      <h2>Tạo tài khoản admin</h2>
+      <p class="muted small">Hệ thống chưa có admin. Tạo tài khoản admin đầu tiên để quản lý khuôn mặt, lịch sử và tài khoản nhân viên.</p>
+      <label>Tên đăng nhập<input id="sUser" value="admin" autocomplete="username" required></label>
+      <label>Mật khẩu<input id="sPass1" type="password" autocomplete="new-password" required></label>
+      <label>Nhập lại mật khẩu<input id="sPass2" type="password" autocomplete="new-password" required></label>
+      <p id="sErr" class="err"></p>
+      <button class="btn primary block" type="submit">Tạo và đăng nhập</button>
+    </form>
+
+    <form id="changeForm" class="stack hidden">
+      <h2>Đổi mật khẩu</h2>
+      <p id="cMsg" class="muted small">Đây là lần đăng nhập đầu tiên. Hãy đổi mật khẩu do admin cấp sang mật khẩu của riêng bạn.</p>
+      <label>Mật khẩu hiện tại<input id="cOld" type="password" autocomplete="current-password" required></label>
+      <label>Mật khẩu mới<input id="cNew1" type="password" autocomplete="new-password" required></label>
+      <label>Nhập lại mật khẩu mới<input id="cNew2" type="password" autocomplete="new-password" required></label>
+      <p id="cErr" class="err"></p>
+      <div class="row gap">
+        <button id="cCancel" class="btn ghost hidden" type="button">Hủy</button>
+        <button class="btn primary push" type="submit">Lưu mật khẩu</button>
+      </div>
+    </form>
+  </div>
+</section>
+
+<!-- ============================================================ Ứng dụng -->
+<div id="appView" class="hidden">
+<header class="top">
+  <div class="brand">
+    <div class="logo"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="10" r="3"/><path d="M7 17c1.2-2 2.9-3 5-3s3.8 1 5 3"/></svg></div>
+    <div><b>Chấm công khuôn mặt</b><small>Cổng quản lý</small></div>
+  </div>
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+  <div class="user">
+    <span id="userChip" class="chip"></span>
+    <button id="pwBtn" class="btn ghost sm">Đổi mật khẩu</button>
+    <button id="logoutBtn" class="btn sm">Đăng xuất</button>
+  </div>
+</header>
+
+<main>
+  <!-- ----------------------------------------------- Nhân viên: lịch sử của tôi -->
+  <section id="tab-me" class="page">
+    <div class="card">
+      <div class="row gap wrap">
+        <h3 class="title">Lịch sử chấm công của <span id="meName"></span></h3>
+        <span id="meCount" class="chip push">0 lượt</span>
+      </div>
+      <div class="row gap wrap filters">
+        <label class="inline">Tháng<input id="meMonth" type="month"></label>
+        <label class="inline">Ngày<input id="meDate" type="date"></label>
+        <button id="meFilter" class="btn primary">Lọc</button>
+        <button id="meReset" class="btn ghost">Bỏ lọc</button>
+        <button id="meExport" class="btn push">Xuất CSV</button>
+      </div>
+      <div class="table-wrap tall">
+        <table><thead><tr><th>Ngày</th><th>Giờ</th><th>Loại</th></tr></thead><tbody id="meBody"></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ----------------------------------------------- Admin: tổng quan -->
+  <section id="tab-overview" class="page">
+    <div class="grid-2">
+      <div class="card">
+        <h3>Hôm nay</h3>
+        <div class="stats four">
+          <div class="stat"><span>Tổng lượt</span><b id="ovTotal">0</b></div>
+          <div class="stat in"><span>Vào</span><b id="ovIn">0</b></div>
+          <div class="stat out"><span>Ra</span><b id="ovOut">0</b></div>
+          <div class="stat"><span>Có mặt / đã đăng ký</span><b id="ovPresent">0</b></div>
+        </div>
+        <h3 class="mt">Chấm công gần đây</h3>
+        <ul id="ovRecent" class="recent"></ul>
+      </div>
+      <div class="card">
+        <h3>Màn hình điểm danh</h3>
+        <div id="kStatus" class="status info"><span class="dot"></span><span id="kStatusText">Đang kết nối…</span></div>
+        <div class="stats">
+          <div class="stat"><span>FPS camera</span><b id="kFps">--</b></div>
+          <div class="stat"><span>Thời gian nhận diện</span><b id="kMs">--</b></div>
+          <div class="stat"><span>Số lần nhận diện / giây</span><b id="kRate">--</b></div>
+          <div class="stat"><span>Encoding đã nạp</span><b id="kEnc">--</b></div>
+        </div>
+        <p class="muted small">Màn hình điểm danh chạy riêng trên màn hình nối với Pi (scripts/kiosk.py). Trang này chỉ đọc dữ liệu chấm công và gửi lệnh chụp ảnh, nạp model.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ----------------------------------------------- Admin: lịch sử -->
+  <section id="tab-history" class="page">
+    <div class="card">
+      <div class="row gap wrap filters">
+        <label class="inline">Tên<input id="hName" placeholder="Tìm không dấu cũng được"></label>
+        <label class="inline">Ngày<input id="hDate" type="date"></label>
+        <button id="hFilter" class="btn primary">Lọc</button>
+        <button id="hReset" class="btn ghost">Bỏ lọc</button>
+        <span class="push"></span>
+        <button id="hExport" class="btn">Xuất CSV</button>
+        <button id="hClear" class="btn danger">Xóa toàn bộ</button>
+      </div>
+      <div class="table-wrap tall">
+        <table><thead><tr><th>ID</th><th>Tên</th><th>Thời gian</th><th>Loại</th></tr></thead><tbody id="histBody"></tbody></table>
+      </div>
+      <p id="histCount" class="muted small"></p>
+    </div>
+  </section>
+
+  <!-- ----------------------------------------------- Admin: khuôn mặt -->
+  <section id="tab-faces" class="page">
+    <div class="grid-side">
+      <div class="card">
+        <h3>Thông tin người</h3>
+        <label>Mã (tên thư mục)<input id="fRaw" placeholder="vd: nguyen_van_a" autocomplete="off"></label>
+        <label>Tên hiển thị<input id="fDisp" placeholder="vd: Nguyễn Văn A" autocomplete="off"></label>
+        <div class="row gap wrap">
+          <button id="fSave" class="btn primary">Lưu thông tin</button>
+          <button id="fCapture" class="btn">Chụp ảnh</button>
+          <button id="fClear" class="btn ghost">Làm mới</button>
+        </div>
+        <p class="muted small">Lưu thông tin trước rồi mới chụp ảnh. Ảnh được chụp bằng webcam của màn hình điểm danh: người cần đăng ký đứng trước camera.</p>
+        <hr>
+        <h3>Model nhận diện</h3>
+        <div id="modelInfo" class="muted">—</div>
+        <div id="trainMsg" class="train-msg hidden"></div>
+        <button id="trainBtn" class="btn primary">Train lại model</button>
+      </div>
+      <div class="card">
+        <div class="row"><h3>Danh sách đã đăng ký</h3><span id="peopleCount" class="chip push">0 người</span></div>
+        <div class="table-wrap">
+          <table><thead><tr><th>Mã</th><th>Tên hiển thị</th><th>Số ảnh</th><th>Tài khoản</th><th></th></tr></thead><tbody id="peopleBody"></tbody></table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ----------------------------------------------- Admin: tài khoản -->
+  <section id="tab-users" class="page">
+    <div class="grid-side">
+      <div class="card">
+        <h3>Tạo tài khoản</h3>
+        <label>Vai trò
+          <select id="uRole"><option value="employee">Nhân viên</option><option value="admin">Admin</option></select>
+        </label>
+        <label id="uPersonWrap">Người (đã đăng ký khuôn mặt)<select id="uPerson"></select></label>
+        <label>Tên đăng nhập<input id="uName" autocomplete="off" placeholder="vd: nguyenvana"></label>
+        <label>Mật khẩu ban đầu<input id="uPass" autocomplete="off" placeholder="Nhân viên sẽ đổi ở lần đăng nhập đầu"></label>
+        <button id="uCreate" class="btn primary">Tạo tài khoản</button>
+      </div>
+      <div class="card">
+        <div class="row"><h3>Tài khoản</h3><span id="userCount" class="chip push">0</span></div>
+        <div class="table-wrap">
+          <table><thead><tr><th>Tên đăng nhập</th><th>Vai trò</th><th>Người</th><th>Trạng thái</th><th></th></tr></thead><tbody id="userBody"></tbody></table>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+</div>
+
+<!-- ============================================================ Hộp thoại -->
+<dialog id="capDialog" class="wide">
+  <h3>Chụp ảnh: <span id="capName"></span></h3>
+  <p class="muted small">Hình lấy từ webcam của màn hình điểm danh. Người cần đăng ký nhìn thẳng vào khung trên màn hình điểm danh; đổi góc nhẹ và ánh sáng giữa các lần chụp (10–20 ảnh).</p>
+  <div class="video-wrap"><img id="capVideo" alt="Hình xem trước từ màn hình điểm danh"></div>
+  <div class="row gap wrap mt">
+    <span id="capInfo" class="muted small"></span>
+    <button id="capSnap" class="btn primary push">Chụp (Space)</button>
+    <button id="capDone" class="btn ghost">Xong</button>
+  </div>
+</dialog>
+
+<dialog id="askDialog">
+  <h3 id="askTitle"></h3>
+  <p id="askMsg" class="muted pre"></p>
+  <input id="askInput" class="hidden" autocomplete="off">
+  <p id="askErr" class="err"></p>
+  <div class="row gap end">
+    <button class="btn ghost" id="askNo">Hủy</button>
+    <button class="btn primary" id="askYes">Đồng ý</button>
+  </div>
+</dialog>
+
+<div id="toasts" class="toasts"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

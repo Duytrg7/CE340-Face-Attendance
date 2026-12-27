@@ -1,0 +1,3 @@
+# Chi can them 2 goi nay; face_recognition, opencv, numpy dung lai tu venv cu
+fastapi==0.115.6
+uvicorn==0.32.1
