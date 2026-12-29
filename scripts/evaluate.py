@@ -1,7 +1,7 @@
 """Đánh giá khối nhận diện trên dữ liệu KHÔNG dùng để đăng ký (chạy trên Pi hoặc laptop).
 
     ./venv/bin/python scripts/evaluate.py                        # chia ảnh trong dataset/
-    ./venv/bin/python scripts/evaluate.py --capture ten_nguoi    # chụp ảnh kiểm tra (tắt màn hình điểm danh trước)
+    ./venv/bin/python scripts/evaluate.py --capture ten_nguoi --gui  # chụp ảnh kiểm tra (tắt màn hình điểm danh trước)
     ./venv/bin/python scripts/evaluate.py --test-dir test_images # dùng tập ảnh kiểm tra riêng
 
 Cách 1 (mặc định): mỗi người dành ~30% ảnh làm tập kiểm tra, phần còn lại làm dữ liệu đăng ký;
@@ -28,10 +28,73 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 THRESHOLDS = [0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65]
-USED = 0.50                      # ngưỡng hệ thống đang dùng (TOLERANCE)
+USED = 0.40                      # ngưỡng hệ thống đang dùng (TOLERANCE)
 
 
-def capture(name, count, every, folder):
+def capture_window(cap, out, name, count, every):
+    """Cửa sổ xem trước: khung căn mặt, đếm ngược, tự chụp. Ảnh lưu là ảnh gốc, không có khung vẽ."""
+    import time
+    import tkinter as tk
+    import cv2
+    from PIL import Image, ImageDraw, ImageTk
+    os.environ.setdefault("DISPLAY", ":0")
+    try:
+        root = tk.Tk()
+    except tk.TclError as e:
+        sys.exit(f"Không mở được cửa sổ: {e}\nHãy chạy lại không có --gui.")
+    root.title(f"Chụp ảnh kiểm tra - {name}")
+    root.configure(bg="#0b1220")
+    video = tk.Label(root, bg="#0b1220")
+    video.pack(padx=12, pady=(12, 6))
+    text = tk.Label(root, bg="#0b1220", fg="white", font=("DejaVu Sans", 18, "bold"))
+    text.pack()
+    tk.Label(root, bg="#0b1220", fg="#94a3b8", font=("DejaVu Sans", 12),
+             text="Phím cách: tạm dừng / chụp tiếp     Esc: thoát").pack(pady=(2, 12))
+    st = {"saved": 0, "next": time.time() + 6,   # tự bắt đầu, không cần bàn phím trên Pi
+           "flash": 0.0, "fails": 0, "error": False}
+
+    def toggle(_=None):
+        st["next"] = None if st["next"] else time.time() + every
+
+    def tick():
+        ok, frame = cap.read()
+        st["fails"] = 0 if ok else st["fails"] + 1
+        if st["fails"] > 30:
+            st["error"] = True
+            root.destroy()
+            return
+        if ok:
+            now = time.time()
+            if st["next"] and now >= st["next"]:
+                cv2.imwrite(os.path.join(out, f"{time.strftime('%Y%m%d_%H%M%S')}_{st['saved']:02d}.jpg"), frame)
+                st["saved"] += 1
+                st["flash"], st["next"] = now + 0.25, now + every
+                if st["saved"] >= count:
+                    root.destroy()
+                    return
+            view = Image.fromarray(cv2.cvtColor(cv2.flip(frame, 1), cv2.COLOR_BGR2RGB))   # soi gương
+            w, h = view.size
+            color = "#22c55e" if now < st["flash"] else "#facc15"
+            ImageDraw.Draw(view).ellipse([w * .33, h * .14, w * .67, h * .80], outline=color, width=4)
+            st["photo"] = ImageTk.PhotoImage(view, master=root)
+            video.configure(image=st["photo"])
+            if st["next"] is None:
+                text.configure(text=f"Đã chụp {st['saved']}/{count}  -  đang tạm dừng")
+            else:
+                text.configure(text=f"Đã chụp {st['saved']}/{count}  -  ảnh tiếp theo sau {max(0, st['next'] - now):.1f} giây")
+        root.after(15, tick)
+
+    root.bind("<space>", toggle)
+    root.bind("<Escape>", lambda _: root.destroy())
+    root.after(200, root.focus_force)
+    tick()
+    root.mainloop()
+    if st["error"]:
+        print("Webcam không trả về hình.")
+    return st["saved"]
+
+
+def capture(name, count, every, folder, gui=False):
     """Chụp ảnh kiểm tra bằng webcam vào <folder>/<name>/ (không cần màn hình, chạy được qua SSH)."""
     import time
     import cv2
@@ -48,6 +111,11 @@ def capture(name, count, every, folder):
         sys.exit("Không mở được webcam. Hãy tắt màn hình điểm danh (phím Esc) rồi chạy lại.")
     out = os.path.join(folder, name)
     os.makedirs(out, exist_ok=True)
+    if gui:
+        saved = capture_window(cap, out, name, count, every)
+        cap.release()
+        print(f"Đã lưu {saved} ảnh vào {out}")
+        return
     print(f"Chụp {count} ảnh, mỗi {every:g} giây một ảnh. Đổi góc mặt và khoảng cách sau mỗi ảnh.")
     saved, t_next, fails = 0, time.time() + 3, 0
     try:
@@ -177,11 +245,12 @@ def main():
     ap.add_argument("--ratio", type=float, default=0.3)
     ap.add_argument("--out", default="evaluate_result.csv")
     ap.add_argument("--capture", metavar="TÊN", help="chụp ảnh kiểm tra cho một người rồi thoát")
+    ap.add_argument("--gui", action="store_true", help="hiện cửa sổ xem trước khi dùng --capture")
     ap.add_argument("--count", type=int, default=20, help="số ảnh khi dùng --capture")
     ap.add_argument("--every", type=float, default=2.0, help="số giây giữa hai ảnh khi dùng --capture")
     a = ap.parse_args()
     if a.capture:
-        capture(a.capture, a.count, a.every, a.test_dir or os.path.join(BASE_DIR, "test_images"))
+        capture(a.capture, a.count, a.every, a.test_dir or os.path.join(BASE_DIR, "test_images"), a.gui)
         return
 
     data = load_encodings(a.dataset)

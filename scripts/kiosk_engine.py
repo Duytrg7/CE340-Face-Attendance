@@ -11,7 +11,7 @@ Tách nhận diện khỏi luồng camera (việc 3 – tốc độ và độ tr
 
 Thông số nhận diện: 640x480 MJPG, PHÁT HIỆN mặt (HOG) trên ảnh thu nhỏ 1/CV_SCALER cho nhanh,
 nhưng TẠO ENCODING trên ảnh gốc 640x480 để mặt ở xa (nhỏ) vẫn nhận ra đúng; landmark 5 điểm,
-ngưỡng 0.50. Có thể đổi khi chạy: AI_SCALE=3 ./scripts/run_kiosk.sh  (2 = xa nhất, chậm nhất).
+ngưỡng 0.40. Có thể đổi khi chạy: AI_SCALE=3 ./scripts/run_kiosk.sh  (2 = xa nhất, chậm nhất).
 """
 import multiprocessing as mp
 import os
@@ -32,7 +32,7 @@ ENCODINGS_PATH = os.path.join(BASE_DIR, "encodings.pickle")
 CAMERA_PATH = os.environ.get("AI_CAMERA", "/dev/video0")
 FRAME_WIDTH, FRAME_HEIGHT = 640, 480
 CV_SCALER = int(os.environ.get("AI_SCALE", "2"))   # 2: mặc định (xa hơn); 4: nhanh hơn, mặt phải gần
-TOLERANCE = 0.50
+TOLERANCE = 0.40   # chọn theo kết quả scripts/evaluate.py
 RESULT_FRESH_SECONDS = 1.0   # kết quả nhận diện còn "mới" trong khoảng này thì dùng để đếm 3 giây
 TRACKER_TICK_SECONDS = 0.1   # kiểm tra mốc 3 giây 10 lần/giây
 

@@ -42,7 +42,7 @@ flowchart LR
 1. The camera thread reads 640×480 MJPG frames and sends the newest one to the recognition process whenever that process is free.
 2. Faces are detected with HOG + SVM on a half-size image.
 3. Each face is aligned using 5 landmarks, and dlib's ResNet produces a 128-dimensional vector from the full-size image.
-4. The vector is compared with the registered data by Euclidean distance. The closest person is accepted if the distance is below 0.50; otherwise the face is labelled as a stranger.
+4. The vector is compared with the registered data by Euclidean distance. The closest person is accepted if the distance is below 0.40; otherwise the face is labelled as a stranger.
 5. Once the face has been held for 3 seconds, a check-in or check-out is recorded, based on that person's latest record.
 
 The ResNet is a pretrained model used as is. The **Train** button in the portal only computes feature vectors for the registration photos; it does not update the network's weights.
@@ -50,7 +50,7 @@ The ResNet is a pretrained model used as is. The **Train** button in the portal 
 | Parameter | Value |
 |---|---|
 | Image scale for detection | 1/2 |
-| Distance threshold | 0.50 |
+| Distance threshold | 0.40 |
 | Hold time | 3 seconds |
 | Cooldown after a record | 10 seconds |
 | Time out of frame before the next record | 3 seconds |
@@ -101,7 +101,7 @@ Forgotten admin password: run `./venv/bin/python scripts/reset_password.py` on t
 ./venv/bin/python scripts/measure.py 120
 
 # Take test photos (close the attendance screen first)
-./venv/bin/python scripts/evaluate.py --capture person_name
+./venv/bin/python scripts/evaluate.py --capture person_name --gui
 
 # Confusion matrix, precision, recall, FAR and FRR at each threshold
 ./venv/bin/python scripts/evaluate.py --test-dir test_images
@@ -117,7 +117,16 @@ Performance measured on a Raspberry Pi 4:
 | System RAM | up to 2.24 GB |
 | CPU temperature | up to 76 °C |
 
-Accuracy depends on lighting, distance and the number of registered people, so it should be evaluated on test photos kept separate from the registration photos.
+Recognition evaluated on 42 separate test photos of 2 people, plus 48 simulated stranger trials (each person removed from the registered data in turn):
+
+| Threshold | Precision | Recall | FAR | FRR |
+|---|---|---|---|---|
+| 0.35 | 100% | 85.7% | 0% | 14.3% |
+| **0.40** | **100%** | **90.5%** | **0%** | **9.5%** |
+| 0.45 | 100% | 90.5% | 0% | 9.5% |
+| 0.50 | 59.4% | 90.5% | 54.2% | 9.5% |
+
+These figures apply only to this small test set and do not represent accuracy in real deployment. The 0.40 threshold was chosen on the same set, so it still needs to be verified on new data.
 
 ## Project structure
 
@@ -144,7 +153,7 @@ CE340-Face-Attendance/
 ## Limitations
 
 - The system cannot yet tell a real person from a photo.
-- The 0.50 threshold has not been tuned on a large dataset.
+- The 0.40 threshold was chosen from data of 2 people and must be rechecked as more people are registered.
 - The portal uses HTTP and is only suitable for a trusted local network.
 
 ## Privacy

@@ -42,7 +42,7 @@ flowchart LR
 1. Luồng camera đọc khung hình 640×480 MJPG và gửi khung mới nhất cho tiến trình nhận diện khi tiến trình này rảnh.
 2. Khuôn mặt được phát hiện bằng HOG + SVM trên ảnh thu nhỏ 1/2.
 3. Khuôn mặt được căn chỉnh theo 5 điểm mốc. Mạng ResNet của dlib tạo vector 128 chiều từ ảnh gốc.
-4. Vector được so với dữ liệu đã đăng ký bằng khoảng cách Euclid. Khoảng cách nhỏ nhất dưới 0,50 thì nhận là người đó, ngược lại là Người lạ.
+4. Vector được so với dữ liệu đã đăng ký bằng khoảng cách Euclid. Khoảng cách nhỏ nhất dưới 0,40 thì nhận là người đó, ngược lại là Người lạ.
 5. Khuôn mặt được giữ đủ 3 giây thì ghi Vào hoặc Ra, dựa trên bản ghi gần nhất của người đó.
 
 Mạng ResNet là mô hình đã huấn luyện sẵn và được dùng nguyên trạng. Nút **Train** trên cổng web chỉ tạo vector đặc trưng cho ảnh đăng ký, không cập nhật trọng số của mạng.
@@ -50,7 +50,7 @@ Mạng ResNet là mô hình đã huấn luyện sẵn và được dùng nguyên
 | Tham số | Giá trị |
 |---|---|
 | Tỉ lệ ảnh khi phát hiện | 1/2 |
-| Ngưỡng khoảng cách | 0,50 |
+| Ngưỡng khoảng cách | 0,40 |
 | Thời gian giữ mặt | 3 giây |
 | Thời gian chờ sau khi ghi | 10 giây |
 | Thời gian phải rời khung hình trước lượt tiếp theo | 3 giây |
@@ -101,7 +101,7 @@ Quên mật khẩu admin: chạy `./venv/bin/python scripts/reset_password.py` t
 ./venv/bin/python scripts/measure.py 120
 
 # Chụp ảnh kiểm tra (tắt màn hình điểm danh trước)
-./venv/bin/python scripts/evaluate.py --capture ten_nguoi
+./venv/bin/python scripts/evaluate.py --capture ten_nguoi --gui
 
 # Ma trận nhầm lẫn, precision, recall, FAR, FRR theo từng ngưỡng
 ./venv/bin/python scripts/evaluate.py --test-dir test_images
@@ -117,7 +117,16 @@ Hiệu năng đo trên Raspberry Pi 4:
 | RAM toàn hệ thống | tối đa 2,24 GB |
 | Nhiệt độ CPU | tối đa 76 °C |
 
-Độ chính xác phụ thuộc vào ánh sáng, khoảng cách và số người đăng ký, nên cần được đánh giá trên ảnh kiểm tra tách riêng với ảnh đăng ký.
+Đánh giá nhận diện trên 42 ảnh kiểm tra tách riêng của 2 người, và 48 lượt giả lập người lạ (bỏ từng người khỏi dữ liệu đăng ký):
+
+| Ngưỡng | Precision | Recall | FAR | FRR |
+|---|---|---|---|---|
+| 0,35 | 100% | 85,7% | 0% | 14,3% |
+| **0,40** | **100%** | **90,5%** | **0%** | **9,5%** |
+| 0,45 | 100% | 90,5% | 0% | 9,5% |
+| 0,50 | 59,4% | 90,5% | 54,2% | 9,5% |
+
+Các số này chỉ đúng cho tập kiểm tra nhỏ nói trên, chưa đại diện cho độ chính xác khi triển khai thực tế. Ngưỡng 0,40 được chọn trên chính tập này nên cần kiểm chứng lại bằng dữ liệu mới.
 
 ## Cấu trúc thư mục
 
@@ -144,7 +153,7 @@ Các file `gui.py`, `gui_ctk.py`, `recognize.py`, `capture_images.py` và `train
 ## Hạn chế
 
 - Chưa phân biệt được người thật với ảnh chụp.
-- Ngưỡng 0,50 chưa được tối ưu trên tập dữ liệu lớn.
+- Ngưỡng 0,40 được chọn từ dữ liệu của 2 người, cần kiểm tra lại khi có nhiều người đăng ký hơn.
 - Cổng web dùng HTTP, chỉ phù hợp trong mạng nội bộ tin cậy.
 
 ## Quyền riêng tư
