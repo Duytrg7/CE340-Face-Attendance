@@ -40,3 +40,8 @@ deleted_dataset/
 
 # Admin password hash (local only)
 admin_config.json
+
+# Evaluation: test photos and measurement results
+test_images/
+evaluate_result.csv
+measure_*.csv
